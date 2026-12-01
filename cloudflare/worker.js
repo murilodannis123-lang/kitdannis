@@ -306,7 +306,7 @@ Responda SOMENTE com JSON neste formato, sem texto antes ou depois:
 Texto falado:
 """${texto}"""`;
 }
-const PROMPT_NOTA = `O arquivo é uma nota fiscal ou cupom de compra brasileiro (NF-e/DANFE, NFC-e, cupom ou recibo) de uma obra.
+const PROMPT_NOTA = `O arquivo é uma nota fiscal ou cupom de compra brasileiro (NF-e/DANFE, NFC-e, cupom ou recibo) de uma obra, em foto, PDF ou texto copiado (de e-mail, site da Sefaz, link do QR Code ou só a chave de acesso).
 Extraia os dados e responda SOMENTE com JSON, sem texto antes ou depois:
 {"fornecedor":"nome fantasia ou razão social do emitente","valor":0,"data":"AAAA-MM-DD","numero":"número da nota"}
 - "valor": o VALOR TOTAL da nota em reais, como número (ex.: 1234.5). null se não der para ler.
@@ -333,7 +333,7 @@ async function separar(req, env) {
     if (!dados || dados.length > 12_000_000) return erro(req, env, "Arquivo ausente ou grande demais.");
     if (tipo === "application/pdf") conteudo.push({ type: "document", source: { type: "base64", media_type: tipo, data: dados } });
     else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(tipo)) conteudo.push({ type: "image", source: { type: "base64", media_type: tipo, data: dados } });
-    else return erro(req, env, "Tipo de arquivo não aceito.");
+    else if (tipo === "text/plain") conteudo.push({ type: "document", source: { type: "text", media_type: "text/plain", data: dados.slice(0, 200000) } }); else return erro(req, env, "Tipo de arquivo não aceito.");
     conteudo.push({ type: "text", text: PROMPT_NOTA });
   } else return erro(req, env, "Modo inválido.");
   const r = await fetch("https://api.anthropic.com/v1/messages", {
