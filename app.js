@@ -553,6 +553,7 @@ $("btnCsv").onclick = () => entregarArquivo(`gastos-kitdannis-${hoje()}.csv`, ne
 /* ---------- Notas fiscais ---------- */
 function slug(s) { return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40); }
 function extDe(tipo, nome) { if (tipo === "application/pdf") return "pdf"; const m = (nome || "").match(/\.([a-z0-9]{2,5})$/i); if (m) return m[1].toLowerCase(); return (tipo || "").split("/")[1]?.replace("jpeg", "jpg") || "bin"; }
+function rotuloNota(tipo) { tipo = tipo || ""; return tipo.startsWith("image/") ? "FOTO" : tipo === "application/pdf" ? "PDF" : /xml/.test(tipo) ? "XML" : "TEXTO"; }
 function nomeArquivoNota(n, i) {
   const partes = [n.data || "sem-data", slug(n.fornecedor) || "nota", n.valor ? n.valor.toFixed(2).replace(".", ",") : "", n.numero ? "nf" + slug(n.numero) : ""].filter(Boolean);
   return partes.join("_") + (i != null ? "_" + (i + 1) : "") + "." + extDe(n.tipo, n.nomeArquivo);
@@ -572,7 +573,7 @@ function renderNotas() {
   notas.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "") || (b.criadoEm || "").localeCompare(a.criadoEm || "")).forEach(n => {
     const b = document.createElement("button"); b.type = "button"; b.className = "row nota";
     const url = urlsAssinadas.get(n.arquivo)?.url;
-    b.innerHTML = `${url ? `<img class="thumb" alt="" loading="lazy">` : `<div class="thumb">${(n.tipo || "").startsWith("image/") ? "FOTO" : "PDF"}</div>`}
+    b.innerHTML = `${url ? `<img class="thumb" alt="" loading="lazy">` : `<div class="thumb">${rotuloNota(n.tipo)}</div>`}
       <div class="desc"><b></b><span></span></div>
       <div class="val"><b class="num"></b><span class="num"></span></div>`;
     if (url) b.querySelector("img").src = url;
@@ -616,7 +617,8 @@ function abrirNota(n) {
   if ((n.tipo || "").startsWith("image/") && url) {
     const img = document.createElement("img"); img.className = "preview"; img.alt = "Foto da nota"; img.src = url; prev.appendChild(img);
   } else {
-    prev.innerHTML = '<div class="pdfbox"><div class="thumb">PDF</div><span></span></div>';
+    prev.innerHTML = '<div class="pdfbox"><div class="thumb"></div><span></span></div>';
+    prev.querySelector(".thumb").textContent = rotuloNota(n.tipo);
     prev.querySelector("span").textContent = n.nomeArquivo || "Arquivo";
   }
   $("btnNfExcluir").hidden = n.novo; $("btnNfExcluir").classList.remove("armado"); $("btnNfExcluir").textContent = "Excluir";
@@ -624,7 +626,17 @@ function abrirNota(n) {
   msgNota("");
   if (!n.novo) return;
   sugerirGasto();
-  if (n.paraIA) lerNota(n);
+  if (n.lidos) preencherLidos(n.lidos);
+  else if (n.paraIA) lerNota(n);
+}
+function preencherLidos(r) {
+  if (r?.fornecedor && !nfTocados.has("nfForn")) $("nfForn").value = String(r.fornecedor);
+  const v = parseBRL(r?.valor);
+  if (v > 0 && !nfTocados.has("nfValor")) $("nfValor").value = fmtValorInput(v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(r?.data || "") && !nfTocados.has("nfData")) $("nfData").value = r.data;
+  if (r?.numero && !nfTocados.has("nfNum")) $("nfNum").value = String(r.numero).replace(/\D/g, "");
+  sugerirGasto();
+  msgNota("Confira os dados lidos da nota.");
 }
 ["nfForn", "nfValor", "nfData", "nfNum", "nfGasto"].forEach(id => $(id).addEventListener("input", () => { nfTocados.add(id); $("nfPergunta").hidden = true; $("btnNfSalvar").hidden = false; if (id === "nfValor" || id === "nfData") sugerirGasto(); }));
 async function lerNota(n) {
@@ -632,13 +644,7 @@ async function lerNota(n) {
   try {
     const r = await chamarIA({ modo: "nota", arquivo: n.paraIA });
     if (notaEdit !== n) return;
-    if (r?.fornecedor && !nfTocados.has("nfForn")) $("nfForn").value = String(r.fornecedor);
-    const v = parseBRL(r?.valor);
-    if (v > 0 && !nfTocados.has("nfValor")) $("nfValor").value = fmtValorInput(v);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(r?.data || "") && !nfTocados.has("nfData")) $("nfData").value = r.data;
-    if (r?.numero && !nfTocados.has("nfNum")) $("nfNum").value = String(r.numero).replace(/\D/g, "");
-    sugerirGasto();
-    msgNota("Confira os dados lidos da nota.");
+    preencherLidos(r);
   } catch (e) {
     if (notaEdit !== n) return;
     console.warn("ler nota:", e);
@@ -664,9 +670,12 @@ function reduzir(img, lado, qualidade) {
 function paraBase64(blob) {
   return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = erro; r.readAsDataURL(blob); });
 }
-$("notaFile").addEventListener("change", async () => {
+$("notaFile").addEventListener("change", () => {
   const f = $("notaFile").files[0]; $("notaFile").value = "";
-  if (!f) return;
+  if (f) receberArquivoNota(f);
+});
+const idNovoNota = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+async function receberArquivoNota(f) {
   const ehImg = f.type.startsWith("image/"), ehPdf = f.type === "application/pdf";
   if (!ehImg && !ehPdf) { msgNota("Use uma foto ou um PDF.", "erro"); return; }
   if (f.size > 25 * 1024 * 1024) { msgNota("Arquivo acima de 25 MB. Tire a foto com menos zoom ou reduza o PDF.", "erro"); return; }
@@ -681,16 +690,86 @@ $("notaFile").addEventListener("change", async () => {
     } else if (f.size <= 8 * 1024 * 1024) {
       paraIA = { tipo: "application/pdf", dados: await paraBase64(f) };
     }
-    const id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const caminho = `${usuario.id}/${id}.${ehPdf ? "pdf" : "jpg"}`;
+    const caminho = `${usuario.id}/${idNovoNota()}.${ehPdf ? "pdf" : "jpg"}`;
     const { error } = await sb.storage.from(BUCKET).upload(caminho, blob, { contentType: tipo, upsert: false });
     if (error) throw error;
-    abrirNota({ novo: true, arquivo: caminho, tipo, nomeArquivo: f.name, previa, paraIA });
+    abrirNota({ novo: true, arquivo: caminho, tipo, nomeArquivo: f.name && f.name !== "image.png" ? f.name : "nota-colada." + (ehPdf ? "pdf" : "jpg"), previa, paraIA });
   } catch (e) {
     console.warn(e);
     msgNota("Não consegui enviar o arquivo. Confira a internet e tente de novo.", "erro");
   }
+}
+
+/* ---------- Colar nota: foto, PDF, XML da NF-e ou texto ---------- */
+function lerXmlNfe(txt) {
+  if (!/<(nfeProc|NFe|infNFe)\b/.test(txt)) return null;
+  const doc = new DOMParser().parseFromString(txt.trim(), "application/xml");
+  if (doc.querySelector("parsererror")) return null;
+  const um = sel => doc.getElementsByTagName(sel)[0];
+  const de = (pai, tag) => pai?.getElementsByTagName(tag)[0]?.textContent?.trim() || "";
+  const emit = um("emit"), ide = um("ide"), tot = um("ICMSTot");
+  const data = (de(ide, "dhEmi") || de(ide, "dEmi")).slice(0, 10);
+  return {
+    fornecedor: de(emit, "xFant") || de(emit, "xNome"),
+    valor: Number(de(tot, "vNF")) || null,
+    data: /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : "",
+    numero: de(ide, "nNF"),
+  };
+}
+async function receberTextoNota(txt) {
+  txt = (txt || "").trim();
+  if (txt.length < 8) { msgNota("Cole a foto, o PDF, o XML ou o texto da nota.", "erro"); return; }
+  if (txt.length > 200000) { msgNota("Texto grande demais. Cole só a parte da nota.", "erro"); return; }
+  const xml = lerXmlNfe(txt);
+  const tipo = xml ? "application/xml" : "text/plain";
+  msgNota("Guardando a nota…");
+  try {
+    const caminho = `${usuario.id}/${idNovoNota()}.${xml ? "xml" : "txt"}`;
+    const { error } = await sb.storage.from(BUCKET).upload(caminho, new Blob([txt], { type: tipo + ";charset=utf-8" }), { contentType: tipo, upsert: false });
+    if (error) throw error;
+    abrirNota({ novo: true, arquivo: caminho, tipo, nomeArquivo: xml ? "nota.xml" : "nota.txt", lidos: xml, paraIA: xml ? null : { tipo: "text/plain", dados: txt } });
+  } catch (e) {
+    console.warn(e);
+    msgNota("Não consegui guardar a nota. Confira a internet e tente de novo.", "erro");
+  }
+}
+function arquivoAceito(f) { return f && (f.type.startsWith("image/") || f.type === "application/pdf"); }
+async function colarDe(dt) {
+  const arq = [...(dt?.files || [])].find(arquivoAceito);
+  if (arq) { receberArquivoNota(arq); return true; }
+  const txt = dt?.getData("text/plain") || "";
+  if (txt.trim()) { receberTextoNota(txt); return true; }
+  return false;
+}
+$("notaColar").addEventListener("paste", e => { e.preventDefault(); $("notaColar").textContent = ""; colarDe(e.clipboardData).then(ok => { if (!ok) msgNota("Não achei foto, PDF nem texto para colar.", "erro"); }); });
+$("notaColar").addEventListener("input", e => { // celular que cola sem disparar o evento "paste"
+  const el = $("notaColar"), img = el.querySelector("img"), txt = el.innerText.trim();
+  if (!img && e.inputType && e.inputType !== "insertFromPaste") return; // digitando: espera a pessoa colar
+  if (img?.src) { el.textContent = ""; fetch(img.src).then(r => r.blob()).then(b => receberArquivoNota(new File([b], "nota-colada.jpg", { type: b.type || "image/jpeg" }))).catch(() => msgNota("Não consegui pegar a imagem colada. Use o botão Colar.", "erro")); return; }
+  if (txt) { el.textContent = ""; receberTextoNota(txt); }
 });
+document.addEventListener("paste", e => { // Ctrl+V em qualquer lugar da tela de notas
+  if (!document.querySelector('[data-view="notas"]:not([hidden])') || !$("notaForm").hidden) return;
+  if (e.target.closest?.("input, textarea, [contenteditable]")) return;
+  e.preventDefault(); colarDe(e.clipboardData);
+});
+$("btnColar").onclick = async () => {
+  msgNota("");
+  try {
+    if (navigator.clipboard?.read) {
+      for (const item of await navigator.clipboard.read()) {
+        const t = item.types.find(x => x.startsWith("image/") || x === "application/pdf");
+        if (t) { const b = await item.getType(t); receberArquivoNota(new File([b], "nota-colada." + (t === "application/pdf" ? "pdf" : "jpg"), { type: t })); return; }
+        if (item.types.includes("text/plain")) { receberTextoNota(await (await item.getType("text/plain")).text()); return; }
+      }
+    } else if (navigator.clipboard?.readText) { receberTextoNota(await navigator.clipboard.readText()); return; }
+    msgNota("A área de transferência está vazia. Copie a foto, o PDF ou o texto da nota primeiro.", "erro");
+  } catch (e) {
+    console.warn(e);
+    msgNota("O navegador não deixou ler a área de transferência. Toque no quadro \"Cole aqui\" e use Colar do teclado.", "erro");
+    $("notaColar").focus();
+  }
+};
 function fecharNota() { notaEdit = null; $("nfPergunta").hidden = true; $("btnNfSalvar").hidden = false; $("notaForm").hidden = true; $("uploadBox").hidden = false; $("notaLendo").hidden = true; renderNotas(); }
 $("btnNfCancelar").onclick = async () => {
   const n = notaEdit; fecharNota(); msgNota("");
