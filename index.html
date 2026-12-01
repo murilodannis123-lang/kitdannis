@@ -228,7 +228,11 @@
           <svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>Adicionar nota
           <input type="file" id="notaFile" accept="image/*,application/pdf">
         </label>
-        <span class="dica">Foto da nota ou PDF. O Claude lê a data, o emitente, o número e o valor.</span>
+        <button type="button" class="btn" id="btnColar">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>Colar
+        </button>
+        <div class="colar full" id="notaColar" contenteditable="true" role="textbox" aria-label="Cole aqui a foto, o PDF, o XML ou o texto da nota" data-ph="Ou cole aqui (segure e toque em Colar, ou Ctrl+V): foto, PDF, XML ou texto da nota"></div>
+        <span class="dica">O Claude lê a data, o emitente, o número e o valor.</span>
       </div>
       <p class="msg" id="msgNota" role="status"></p>
       <div class="item" id="notaForm" hidden style="border-left-color:var(--accent)">
