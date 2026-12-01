@@ -399,3 +399,6 @@ body.doc-aberto { overflow: hidden; }
 .btn.link#btnEsqueci { justify-self: center; align-self: center; }
 .msg.ok { color: var(--ok); }
 .sec-campos { display: flex; flex-direction: column; gap: 14px; }
+.upload .colar { flex: 1 1 100%; min-height: 64px; max-height: 120px; overflow: auto; padding: 12px; border: 2px dashed var(--line, #ccc); border-radius: 10px; font-size: .9rem; color: var(--ink); background: var(--surface-2, transparent); outline: none; word-break: break-word; }
+.upload .colar:focus { border-color: var(--accent); }
+.upload .colar:empty::before { content: attr(data-ph); color: var(--muted, #888); pointer-events: none; }
