@@ -78,14 +78,10 @@
 <main class="gutter">
   <!-- VISÃO GERAL -->
   <section class="view" data-view="inicio" aria-label="Visão geral">
-    <button type="button" class="falar-home" id="btnFalarHome">
-      <span class="mic-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
-      <span class="falar-txt"><b>Falar um gasto</b><small>Toque e diga o valor e o local</small></span>
-    </button>
     <div class="card hero">
-      <div class="hero-total">
-        <span class="label">Total investido na obra</span>
-        <span class="big num" id="total">R$ 0,00</span>
+      <div class="hero-duo">
+        <div class="hero-lin"><span class="label">Gasto até agora</span><span class="big num" id="total">R$ 0,00</span></div>
+        <div class="hero-lin estip"><span class="label">Valor estipulado</span><span class="big num" id="orcValor">—</span></div>
       </div>
       <div id="orcBloco" hidden>
         <div class="progress" id="barraOrc"><span id="barraOrcFill" style="width:0"></span></div>
