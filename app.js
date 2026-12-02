@@ -312,6 +312,7 @@ function render() {
   if (typeof renderAluguel === "function") renderAluguel();
   const total = gastos.reduce((s, g) => s + (Number(g.valor) || 0), 0);
   $("total").textContent = brl.format(total);
+  $("orcValor").textContent = orcamento > 0 ? brl.format(orcamento) : "—";
 
   if (orcamento > 0) {
     const rest = orcamento - total, pct = Math.round(total / orcamento * 100);
@@ -319,11 +320,11 @@ function render() {
     $("barraOrc").classList.toggle("estouro", rest < 0);
     $("barraOrcFill").style.width = Math.min(100, total / orcamento * 100) + "%";
     $("orcInfo").innerHTML = rest >= 0
-      ? `<b class="num">${pct}%</b> de ${brl.format(orcamento)} · restam <b class="num">${brl.format(rest)}</b>`
+      ? `<b class="num">${pct}%</b> usado · faltam <b class="num">${brl.format(rest)}</b>`
       : `<b class="num" style="color:var(--bad)">${brl.format(-rest)} acima</b> do orçamento de ${brl.format(orcamento)}`;
     $("btnOrc").textContent = "Alterar";
   } else {
-    $("orcBloco").hidden = true; $("orcInfo").textContent = "Nenhum orçamento definido"; $("btnOrc").textContent = "Definir orçamento";
+    $("orcBloco").hidden = true; $("orcInfo").textContent = "Defina o valor estipulado para comparar"; $("btnOrc").textContent = "Definir";
   }
 
   const mesAtual = hoje().slice(0, 7);
@@ -734,17 +735,32 @@ async function receberTextoNota(txt) {
   }
 }
 function arquivoAceito(f) { return f && (f.type.startsWith("image/") || f.type === "application/pdf"); }
+async function imagemDoHtml(html) { // alguns apps colam a foto como HTML com <img src="data:...">
+  const src = /<img[^>]+src=["']([^"']+)["']/i.exec(html || "")?.[1];
+  if (!src || !/^(data:image\/|blob:|https?:)/.test(src)) return null;
+  try { const b = await (await fetch(src)).blob(); return b.type.startsWith("image/") ? new File([b], "nota-colada.jpg", { type: b.type }) : null; } catch { return null; }
+}
 async function colarDe(dt) {
-  const arq = [...(dt?.files || [])].find(arquivoAceito);
+  const arq = [...(dt?.files || [])].find(arquivoAceito)
+    || [...(dt?.items || [])].filter(i => i.kind === "file").map(i => i.getAsFile()).find(arquivoAceito);
   if (arq) { receberArquivoNota(arq); return true; }
+  const daHtml = await imagemDoHtml(dt?.getData("text/html"));
+  if (daHtml) { receberArquivoNota(daHtml); return true; }
   const txt = dt?.getData("text/plain") || "";
   if (txt.trim()) { receberTextoNota(txt); return true; }
   return false;
 }
-$("notaColar").addEventListener("paste", e => { e.preventDefault(); $("notaColar").textContent = ""; colarDe(e.clipboardData).then(ok => { if (!ok) msgNota("Não achei foto, PDF nem texto para colar.", "erro"); }); });
+$("notaColar").addEventListener("paste", e => {
+  const dt = e.clipboardData;
+  const temAlgo = [...(dt?.items || [])].some(i => i.kind === "file") || (dt?.files || []).length || dt?.getData("text/plain") || dt?.getData("text/html");
+  if (!temAlgo) return; // deixa o navegador colar; o evento "input" abaixo pega a imagem
+  e.preventDefault(); $("notaColar").textContent = "";
+  colarDe(dt).then(ok => { if (!ok) msgNota("Não achei foto, PDF nem texto para colar.", "erro"); });
+});
 $("notaColar").addEventListener("input", e => { // celular que cola sem disparar o evento "paste"
   const el = $("notaColar"), img = el.querySelector("img"), txt = el.innerText.trim();
   if (!img && e.inputType && e.inputType !== "insertFromPaste") return; // digitando: espera a pessoa colar
+  if (img?.src && /^webkit-fake-url:/.test(img.src)) { el.textContent = ""; msgNota("O iPhone não deixou pegar essa imagem colada. Toque no botão Colar.", "erro"); return; }
   if (img?.src) { el.textContent = ""; fetch(img.src).then(r => r.blob()).then(b => receberArquivoNota(new File([b], "nota-colada.jpg", { type: b.type || "image/jpeg" }))).catch(() => msgNota("Não consegui pegar a imagem colada. Use o botão Colar.", "erro")); return; }
   if (txt) { el.textContent = ""; receberTextoNota(txt); }
 });
@@ -948,7 +964,7 @@ function falar() {
   };
   r.onend = () => {
     ouvindo = null; clearTimeout(silencio);
-    $("btnMic").classList.remove("gravando"); $("btnFalarHome").classList.remove("gravando"); $("btnFalarNav").classList.remove("gravando");
+    $("btnMic").classList.remove("gravando"); $("btnFalarNav").classList.remove("gravando");
     $("btnMic").setAttribute("aria-label", "Falar");
     if (final.trim() && rascunho.length === 0) { gravarFlag("direto"); separar(); return; }
     if (!teveErro) setMsg("");
@@ -960,13 +976,12 @@ function falar() {
   };
   try {
     r.start(); ouvindo = r;
-    $("btnMic").classList.add("gravando"); $("btnFalarHome").classList.add("gravando"); $("btnFalarNav").classList.add("gravando");
+    $("btnMic").classList.add("gravando"); $("btnFalarNav").classList.add("gravando");
     $("btnMic").setAttribute("aria-label", "Parar de gravar");
     setMsg("Ouvindo… fale o valor e o local.");
   } catch { gravarFlag("teclado"); modoTeclado(); }
 }
 $("btnMic").onclick = falar;
-$("btnFalarHome").onclick = falar;
 $("btnFalarNav").onclick = falar;
 $("falado").addEventListener("blur", () => { setTimeout(() => { $("dicaTeclado").hidden = true; }, 200); });
 
@@ -1112,6 +1127,7 @@ async function entrarNoApp(sessao) {
     setStatus("Carregando");
   }
   await carregar();
+  receberCompartilhado();
   if (textoPendente && !entrarNoApp.usouTexto) {
     entrarNoApp.usouTexto = true;
     ir("lancar");
@@ -1119,6 +1135,22 @@ async function entrarNoApp(sessao) {
     separar();
   }
 }
+/* Foto/PDF enviado pelo "Compartilhar" do celular (WhatsApp, Galeria, e-mail) direto para o KitDannis */
+const CACHE_COMP = "kitdannis-compartilhado";
+async function receberCompartilhado() {
+  if (!new URLSearchParams(location.search).has("compartilhado") || !("caches" in window)) return;
+  history.replaceState(null, "", location.pathname + "#notas");
+  try {
+    const c = await caches.open(CACHE_COMP);
+    const arq = await c.match("compartilhado/arquivo"), txt = await c.match("compartilhado/texto");
+    await Promise.all((await c.keys()).map(k => c.delete(k)));
+    ir("notas");
+    if (arq) { const b = await arq.blob(); const nome = decodeURIComponent(arq.headers.get("x-nome") || "") || "nota-compartilhada"; receberArquivoNota(new File([b], nome, { type: b.type })); }
+    else if (txt) receberTextoNota(await txt.text());
+    else msgNota("Não chegou nenhum arquivo. Tente compartilhar de novo.", "erro");
+  } catch (e) { console.warn(e); msgNota("Não consegui abrir o arquivo compartilhado.", "erro"); }
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.warn("sw", e));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && usuario) carregar(); });
 window.addEventListener("online", () => { if (usuario) carregar(); });
 window.addEventListener("offline", () => setStatus("Sem internet", "off"));
