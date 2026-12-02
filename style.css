@@ -100,6 +100,12 @@ main { max-width: 720px; margin: 0 auto; padding-block: 18px 40px; }
 /* Visão geral */
 .hero { box-shadow: var(--shadow); gap: 16px; }
 .hero-total { display: flex; flex-direction: column; gap: 2px; }
+.hero-duo { display: flex; flex-direction: column; gap: 12px; }
+.hero-lin { display: flex; flex-direction: column; gap: 2px; }
+.hero-lin .label { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.hero-lin:first-child .big { color: var(--accent); }
+.hero-lin.estip { padding-top: 12px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.hero-lin.estip .big { font-size: 2rem; }
 .big { font-family: var(--f-num); font-weight: 700; font-size: 2.6rem; line-height: 1.05; letter-spacing: -.01em; }
 .progress { height: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
@@ -271,14 +277,6 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .micbtn.gravando { animation: none; } }
 
 /* Botão grande de falar na tela inicial */
-.falar-home { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 18px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow); }
-.falar-home:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.falar-home .mic-circ { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center; flex: none; }
-.falar-home .mic-circ svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.falar-home .falar-txt { display: flex; flex-direction: column; gap: 2px; }
-.falar-home b { font-size: 1.1rem; font-weight: 700; }
-.falar-home small { font-size: .85rem; opacity: .9; }
-.falar-home.gravando .mic-circ { background: var(--bad); animation: pulsa 1.2s ease-in-out infinite; }
 
 /* Dica: texto corrido (antes quebrava em colunas) */
 .dica { display: block; }
