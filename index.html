@@ -170,6 +170,9 @@
         <label for="acInicio" data-qe>Começou em<input type="date" id="acInicio"></label>
         <label for="acFim" data-q>Terminou em (opcional)<input type="date" id="acFim"></label>
         <label class="full" for="acContagem" data-q>Contagem da quinzena<select id="acContagem"><option value="corrida">A cada 15 dias a partir do início</option><option value="mes">Do dia 1 ao 15 e do 16 ao fim do mês</option></select></label>
+        <label class="full" for="acCombinado">O que foi combinado com o pedreiro (alinhamento da obra)
+          <textarea id="acCombinado" rows="7" placeholder="Ex.: Ele faz fundação, alvenaria, laje e reboco das 7 kitnets. Material por nossa conta. Prazo combinado: 8 meses. Não entra elétrica nem pintura. Pagamento a cada 15 dias conforme o andamento."></textarea>
+        </label>
         <div class="acoes full">
           <button type="button" class="btn prim" id="btnAcSalvar">Salvar acordo</button>
           <button type="button" class="btn" id="btnAcCancelar">Cancelar</button>
@@ -183,6 +186,12 @@
         </div>
         <div class="progress"><span id="pedBarra" style="width:0;background:var(--c-mao)"></span></div>
       </div>
+    </div>
+
+    <div class="card" id="pedAlin" hidden>
+      <div class="card-head"><h2>Combinado com o pedreiro</h2><button type="button" class="btn link" id="btnAlinEditar">Editar</button></div>
+      <div class="alinhamento" id="pedAlinTexto"></div>
+      <p class="dica" id="pedAlinData"></p>
     </div>
 
     <div class="card" id="pedQuinz" hidden>
