@@ -174,6 +174,7 @@ function linhaGasto(g, opts = {}) {
   return b;
 }
 function renderPedreiro() {
+  renderAlinhamento();
   const { pags, pago, tem, comb, saldo } = contasPedreiro();
   $("pedVazio").hidden = tem || !$("acordoForm").hidden;
   $("btnAcordo").textContent = tem ? "Editar acordo" : "Definir acordo";
@@ -259,6 +260,12 @@ function renderPedreiro() {
   if (Math.abs(saldoCorr) < 0.005) fim.querySelector("strong").style.color = "var(--ok)";
   lista.appendChild(fim);
 }
+function renderAlinhamento() {
+  const txt = (acordo?.combinado || "").trim();
+  $("pedAlin").hidden = !txt || !$("acordoForm").hidden;
+  $("pedAlinTexto").textContent = txt;
+  $("pedAlinData").textContent = acordo?.combinadoEm ? "Atualizado em " + fmtDiaLongo(acordo.combinadoEm) : "";
+}
 async function salvarAcordo(novo) {
   try { await salvarConfig("pedreiro", novo); acordo = novo; render(); return true; }
   catch { toast("Não consegui salvar. Tente de novo."); return false; }
@@ -275,9 +282,11 @@ $("btnAcordo").onclick = () => {
   $("acValor").value = acordo?.valor ? fmtValorInput(acordo.valor) : "";
   $("acInicio").value = acordo?.inicio || ""; $("acFim").value = acordo?.fim || "";
   $("acContagem").value = acordo?.contagem || "corrida";
+  $("acCombinado").value = acordo?.combinado || "";
   atualizaLblAcordo();
   $("acordoForm").hidden = false; renderPedreiro(); $("acNome").focus();
 };
+$("btnAlinEditar").onclick = () => { $("btnAcordo").click(); const t = $("acCombinado"); t.scrollIntoView({ block: "center" }); t.focus(); };
 $("btnAcCancelar").onclick = () => { $("acordoForm").hidden = true; renderPedreiro(); };
 $("btnAcSalvar").onclick = async () => {
   const v = parseBRL($("acValor").value);
@@ -285,9 +294,11 @@ $("btnAcSalvar").onclick = async () => {
   const tipo = $("acTipo").value;
   if (tipo === "quinzena" && !$("acInicio").value) { $("acInicio").focus(); return; }
   $("acordoForm").hidden = true;
+  const combinado = $("acCombinado").value.trim();
   const ok = await salvarAcordo({
     nome: $("acNome").value.trim(), tipo, valor: Math.round(v * 100) / 100, dias: acordo?.dias || [],
     inicio: $("acInicio").value || "", fim: $("acFim").value || "", contagem: $("acContagem").value,
+    combinado, combinadoEm: combinado === (acordo?.combinado || "") ? (acordo?.combinadoEm || "") : (combinado ? hoje() : ""),
   });
   if (ok) toast("Acordo salvo"); else $("acordoForm").hidden = false;
 };
